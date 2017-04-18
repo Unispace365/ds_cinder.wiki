@@ -38,19 +38,67 @@ In engine.xml:
 * Make sure the IP and ports match exactly between clientserver and client
 * In some circumstances, you'll want to specify the guid for each instance
 
-    <!-- if false, won't connect udp sender / listener for server or client -->
-    <text name="server:connect" value="true" />
+        <!-- if false, won't connect udp sender / listener for server or client -->
+        <text name="server:connect" value="true" />
 
-    <!-- the multicast ip address and port of the server. This should be identical between client and server-->
-    <text name="server:ip" value="239.255.42.58" />
-    <int name="server:send_port" value="10370" />
-    <int name="server:listen_port" value="10371" />
+        <!-- the multicast ip address and port of the server. This should be identical between client and server-->
+        <text name="server:ip" value="239.255.42.58" />
+        <int name="server:send_port" value="10370" />
+        <int name="server:listen_port" value="10371" />
 
-    <!-- if this is a server (world engine), a client (render engine) or both (world + render). default ="", which is a standalone -->
-    <text name="platform:architecture" value="clientserver" />
+        <!-- if this is a server (world engine), a client (render engine) or both (world + render). default ="", 
+        which is a standalone -->
+        <text name="platform:architecture" value="clientserver" />
 	
-    <text name="platform:guid" value="specific_client" />
+        <text name="platform:guid" value="specific_client" />
+
 
 You'll also want to check your src_rect and dst_rect on the client and server. Specifying the same src_rect for both the client and server will get you a mirrored mode. The world size in engine.xml is the total size the app is interested in. You can specify a unique src_rect for each client to render the relevant slice of the world on that app. 
+
+## Creating a custom sprite
+
+There's a number of steps to take render your own sprite on a client:
+
+1. Install the Sprite on startup
+2. Register the client and server functions
+3. Register the custom blob type
+4. Mark any custom properties as dirty on the server
+5. Write custom properties to the blob
+6. On the client, read properties back in the same order
+7. Apply those properties to the client sprite and render
+
+In the constructor of your main app class, where CustomSprite is the name of your sprite:
+
+        mEngine.installSprite([](ds::BlobRegistry& r){CustomSprite::installAsServer(r); },
+            [](ds::BlobRegistry& r){CustomSprite::installAsClient(r); });
+
+In the header of CustomSprite:
+
+        static void					installAsServer(ds::BlobRegistry&);
+        static void					installAsClient(ds::BlobRegistry&);
+
+In the implementation of CustomSprite:
+
+        namespace {
+            char				BLOB_TYPE = 0;
+            const ds::ui::DirtyState&	DIRTYSETTING = ds::ui::INTERNAL_A_DIRTY;
+            const char					SETTING_ATT = 81;
+        }
+
+        void CustomSprite::installAsServer(ds::BlobRegistry& registry) {
+            BLOB_TYPE = registry.add([](ds::BlobReader& r) {ds::ui::Sprite::handleBlobFromClient(r); });
+        }
+
+        void CustomSprite::installAsClient(ds::BlobRegistry& registry) {
+	    BLOB_TYPE = registry.add([](ds::BlobReader& r) {ds::ui::Sprite::handleBlobFromServer<CustomSprite>(r); });
+        }
+        
+        CustomSprite::CustomSprite(ds::ui::SpriteEngine& g)
+	        : ds::ui::Sprite(g)
+        {
+	        mBlobType = BLOB_TYPE;
+        }
+
+
 
 

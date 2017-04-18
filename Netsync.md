@@ -8,7 +8,7 @@ DS Cinder has the built-in ability to synchronize the graphics on multiple insta
 
 ## Netsync Basics
 
-Comprised of two primary pieces, DS Cinder Netsync uses a **Server** and a **Client.** These two pieces are the same compiled executable running in separate folders that communicate over multicast UDP. A majority of built-in sprite types are setup already for synchronizing over the network. If you're building a relatively simple app that only uses images, base sprites, and text, you won't need to do any special network coding. You'll need to add a little bit of overhead if you have any custom requirements or drawing. We'll get to that in a minute. Anyways, onto the instance types:
+Comprised of two primary pieces, DS Cinder Netsync uses a **Server** and a **Client.** These two pieces are the same compiled executable running in separate folders that communicate over multicast UDP. A majority of built-in sprite types are setup already for synchronizing over the network. If you're building a relatively simple app that only uses images, base sprites, and text, you won't need to do any special network coding. You'll need to add a little bit of overhead if you have any custom requirements or drawing. We'll get to that in a minute. Anyways, onto the instance architecture types:
 
 ### Server
 
@@ -21,3 +21,36 @@ A Client is an instance of the app that primarily just renders content. It can g
 ### ClientServer
 
 A ClientServer is a hybrid of the two above: It's the brains of the operation and it renders content. In most setups, you'll have a single clientserver and one or more clients. If you're using videos and need them to be in sync, you'll need to have a clientserver, as pure servers may not handle the video correctly, since they're not rendered. The only drawback to having a clientserver is that it'll draw about a frame before any clients, due to transmit time. In most use cases, that difference isn't noticeable. 
+
+### Standalone
+
+Standalone is a clientserver, without any of the netsync stuff. This is the default architecture setting, and the most common.
+
+## Setup
+
+Check out the [example client and server](https://github.com/Downstream/ds_cinder/tree/develop/example/example_client_and_server).
+
+Basically, you'll need to have a duplicate project folder setup for both the server (actually a clientserver, but we just say server for simplicity) and the client. That includes the data and settings folders. Separate folders are required because each app reads it's settings from the settings folder at startup. So if you ran both apps from the same folder, they'd both be servers or both clients. 
+
+In engine.xml:
+
+* Specify one app instance as a clientserver, and the other as a client in platform:architecture. 
+* Make sure the IP and ports match exactly between clientserver and client
+* In some circumstances, you'll want to specify the guid for each instance
+
+    <!-- if false, won't connect udp sender / listener for server or client -->
+    <text name="server:connect" value="true" />
+
+    <!-- the multicast ip address and port of the server. This should be identical between client and server-->
+    <text name="server:ip" value="239.255.42.58" />
+    <int name="server:send_port" value="10370" />
+    <int name="server:listen_port" value="10371" />
+
+    <!-- if this is a server (world engine), a client (render engine) or both (world + render). default ="", which is a standalone -->
+    <text name="platform:architecture" value="clientserver" />
+	
+    <text name="platform:guid" value="specific_client" />
+
+You'll also want to check your src_rect and dst_rect on the client and server. Specifying the same src_rect for both the client and server will get you a mirrored mode. The world size in engine.xml is the total size the app is interested in. You can specify a unique src_rect for each client to render the relevant slice of the world on that app. 
+
+

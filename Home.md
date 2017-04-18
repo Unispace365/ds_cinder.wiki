@@ -4,6 +4,7 @@ DS Cinder
 DS Cinder is a framework built on top of Cinder: https://libcinder.org/ The DS version provides some extra conveniences for writing primarily touch applications:
 
 * Threaded SQLite queries
+* Standardized settings
 * Hierarchical display list using Sprites
 * Touch and input handling (multitouch gestures, taps, picking)
 * Easy simple graphics (gradients, circles, rectangles, etc)

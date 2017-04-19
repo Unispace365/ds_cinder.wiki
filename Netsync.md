@@ -106,7 +106,8 @@ A couple important points to note here:
 * The base sprite handleBlobeFromClient() and handleBlobFromServer() should always be used in those callbacks. The base sprite functions route the messages to the correct sprites
 * In the installAsClient() piece, the CustomSprite type is specified in the template for handleBlobFromServer(). That bit is how the client can instantiate your CustomSprite on the client side
 * In the constructor, the blob type is applied to the base sprite property of mBlobType, so the sprite knows about this specific type
-* Dirty state and attributes are declared in the anonymous namespace. We'll get to that in a minute
+* Dirty state and attributes are declared in the anonymous namespace. 
+* Attributes need to be unique for your sprite, so they just need to not collide with the base sprite attributes, which are roughly from 1 - 40
 
 On the server:
 
@@ -144,7 +145,7 @@ Now that you've added stuff to the packet on the server side and your sprite is 
             }
         }
 
-Note that the attribute itself is automatically read from the buffer. The readAttributeFrom() function is called based on the sprite id in the overall packet. Also notice that mNumSettings is both written and read from the packet before mAFakeSampleSecondPropertyString. mNeedsBatchUpdate is a base sprite property that tells the sprite is needs to rebuild the mRenderBatch. For your custom sprite, you'll want to call whatever functions or set any properties for the new settings to take effect. From here, you'll take action on the new mNumSettings and mAFakeSampleSecondPropertyString properties and render appropriately. 
+Note that the attribute character itself (SETTINGS_ATT in this case) is automatically read from the buffer. The readAttributeFrom() function is called based on the sprite id in the overall packet. Also notice that mNumSettings is both written and read from the packet before mAFakeSampleSecondPropertyString. mNeedsBatchUpdate is a base sprite property that tells the sprite is needs to rebuild the mRenderBatch. For your custom sprite, you'll want to call whatever functions or set any properties for the new settings to take effect. From here, you'll take action on the new mNumSettings and mAFakeSampleSecondPropertyString properties and render appropriately. 
 
         void CustomSprite::onBuildRenderBatch() {
              auto theCircle = ci::geom::Ring().radius(getWidth()).width(1.0f).center(ci::vec2(getWidth(), getWidth())).subdivisions(mNumSettings);

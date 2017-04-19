@@ -67,10 +67,12 @@ There's a number of steps to take render your own sprite on a client:
 6. On the client, read properties back in the same order
 7. Apply those properties to the client sprite and render
 
-In the constructor of your main app class, where CustomSprite is the name of your sprite:
+In the constructor of your main app class (not setupServer(), as this has to be called only once on both the server and client):
 
         mEngine.installSprite([](ds::BlobRegistry& r){CustomSprite::installAsServer(r); },
             [](ds::BlobRegistry& r){CustomSprite::installAsClient(r); });
+
+The CustomSprite type is registered in the Engine's blob reading system so it knows what custom read functions to use. On each frame, the blob type is sent from the server to the client, which looks up the custom read attribute function by the blob type character. In short, what you need to know is that you have to install your custom sprite type on app startup.
 
 In the header of CustomSprite:
 
@@ -99,6 +101,57 @@ In the implementation of CustomSprite:
 	        mBlobType = BLOB_TYPE;
         }
 
+A couple important points to note here: 
 
+* The base sprite handleBlobeFromClient() and handleBlobFromServer() should always be used in those callbacks. The base sprite functions route the messages to the correct sprites
+* In the installAsClient() piece, the CustomSprite type is specified in the template for handleBlobFromServer(). That bit is how the client can instantiate your CustomSprite on the client side
+* In the constructor, the blob type is applied to the base sprite property of mBlobType, so the sprite knows about this specific type
+* Dirty state and attributes are declared in the anonymous namespace. We'll get to that in a minute
 
+On the server:
+        void CustomSprite::setCustomSettings(const int numSettings){
+	    mNumSettings = numSettings;
+	    markAsDirty(DIRTYSETTING);
+        }
+
+When your app logic requires changing something custom in your custom sprite, you'll call a function similar to the above. Note that you don't need to do anything special to handle any built-in properties of Sprites, such as color, position, transparency, opacity, scale, etc. Marking a property as dirty is your app's way of knowing that it needs to be sent across the network in the next update.
+
+        void CustomSprite::writeAttributesTo(ds::DataBuffer& buf) {
+	    ds::ui::Sprite::writeAttributesTo(buf);
+	
+	    if(mDirty.has(DIRTYSETTING)){
+		buf.add(SETTING_ATT );
+		buf.add(mNumSettings);
+                buf.add(mAFakeSampleSecondPropertyString);
+	    }
+        }
+
+The base sprite attributes are written to the packet, then any custom properties are written to the packet. The order that you add actual properties to the buf is important. The client needs to read them back out in the same order. 
+
+writeAttributesTo() is called when a new world packet is created (when a client starts) and every frame afterwards. By default, on a new world packet, all bits of the dirty setting are marked, so all properties will be written on new world packets. 
+
+Now that you've added stuff to the packet on the server side and your sprite is installed and registered, data is being sent over to any clients. Here's where you'll handle stuff on the client:
+
+        void CustomSprite::readAttributeFrom(const char attributeId, ds::DataBuffer& buf) {
+	    if(attributeId == SETTING_ATT ) {
+		mNumSettings = buf.read<int>();
+                mAFakeSampleSecondPropertyString = buf.read<std::string>();
+		mNeedsBatchUpdate = true;
+
+	    } else {
+		ds::ui::Sprite::readAttributeFrom(attributeId, buf);
+	    }
+        }
+
+Note that the attribute itself is automatically read from the buffer. The readAttributeFrom() function is called based on the sprite id in the overall packet. Also notice that mNumSettings is both written and read from the packet before mAFakeSampleSecondPropertyString. mNeedsBatchUpdate is a base sprite property that tells the sprite is needs to rebuild the mRenderBatch. For your custom sprite, you'll want to call whatever functions or set any properties for the new settings to take effect. From here, you'll take action on the new mNumSettings and mAFakeSampleSecondPropertyString properties and render appropriately. 
+
+        void CustomSprite::onBuildRenderBatch() {
+	    auto theCircle = ci::geom::Ring().radius(getWidth()).width(1.0f).center(ci::vec2(getWidth(), getWidth())).subdivisions(mNumSettings);
+
+	     if(mRenderBatch) mRenderBatch->replaceVboMesh(ci::gl::VboMesh::create(theCircle));
+	    else mRenderBatch = ci::gl::Batch::create(theCircle, mSpriteShader.getShader());
+
+        }
+
+I recommend taking a look at the Example client and server project in the examples folder. It'll let you mess with some of the properties to figure out what's goin on.
 

@@ -111,8 +111,8 @@ A couple important points to note here:
 On the server:
 
         void CustomSprite::setCustomSettings(const int numSettings){
-	    mNumSettings = numSettings;
-	    markAsDirty(DIRTYSETTING);
+            mNumSettings = numSettings;
+            markAsDirty(DIRTYSETTING);
         }
 
 When your app logic requires changing something custom in your custom sprite, you'll call a function similar to the above. Note that you don't need to do anything special to handle any built-in properties of Sprites, such as color, position, transparency, opacity, scale, etc. Marking a property as dirty is your app's way of knowing that it needs to be sent across the network in the next update.

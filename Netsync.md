@@ -92,13 +92,13 @@ In the implementation of CustomSprite:
         }
 
         void CustomSprite::installAsClient(ds::BlobRegistry& registry) {
-	    BLOB_TYPE = registry.add([](ds::BlobReader& r) {ds::ui::Sprite::handleBlobFromServer<CustomSprite>(r); });
+            BLOB_TYPE = registry.add([](ds::BlobReader& r) {ds::ui::Sprite::handleBlobFromServer<CustomSprite>(r); });
         }
         
         CustomSprite::CustomSprite(ds::ui::SpriteEngine& g)
-	        : ds::ui::Sprite(g)
+            : ds::ui::Sprite(g)
         {
-	        mBlobType = BLOB_TYPE;
+            mBlobType = BLOB_TYPE;
         }
 
 A couple important points to note here: 
@@ -109,6 +109,7 @@ A couple important points to note here:
 * Dirty state and attributes are declared in the anonymous namespace. We'll get to that in a minute
 
 On the server:
+
         void CustomSprite::setCustomSettings(const int numSettings){
 	    mNumSettings = numSettings;
 	    markAsDirty(DIRTYSETTING);
@@ -121,9 +122,9 @@ When your app logic requires changing something custom in your custom sprite, yo
 	
 	    if(mDirty.has(DIRTYSETTING)){
 		buf.add(SETTING_ATT );
-		buf.add(mNumSettings);
+                buf.add(mNumSettings);
                 buf.add(mAFakeSampleSecondPropertyString);
-	    }
+             }
         }
 
 The base sprite attributes are written to the packet, then any custom properties are written to the packet. The order that you add actual properties to the buf is important. The client needs to read them back out in the same order. 
@@ -133,24 +134,23 @@ writeAttributesTo() is called when a new world packet is created (when a client 
 Now that you've added stuff to the packet on the server side and your sprite is installed and registered, data is being sent over to any clients. Here's where you'll handle stuff on the client:
 
         void CustomSprite::readAttributeFrom(const char attributeId, ds::DataBuffer& buf) {
-	    if(attributeId == SETTING_ATT ) {
-		mNumSettings = buf.read<int>();
+            if(attributeId == SETTING_ATT ) {
+                mNumSettings = buf.read<int>();
                 mAFakeSampleSecondPropertyString = buf.read<std::string>();
-		mNeedsBatchUpdate = true;
+                mNeedsBatchUpdate = true;
 
-	    } else {
-		ds::ui::Sprite::readAttributeFrom(attributeId, buf);
-	    }
+            } else {
+                ds::ui::Sprite::readAttributeFrom(attributeId, buf);
+            }
         }
 
 Note that the attribute itself is automatically read from the buffer. The readAttributeFrom() function is called based on the sprite id in the overall packet. Also notice that mNumSettings is both written and read from the packet before mAFakeSampleSecondPropertyString. mNeedsBatchUpdate is a base sprite property that tells the sprite is needs to rebuild the mRenderBatch. For your custom sprite, you'll want to call whatever functions or set any properties for the new settings to take effect. From here, you'll take action on the new mNumSettings and mAFakeSampleSecondPropertyString properties and render appropriately. 
 
         void CustomSprite::onBuildRenderBatch() {
-	    auto theCircle = ci::geom::Ring().radius(getWidth()).width(1.0f).center(ci::vec2(getWidth(), getWidth())).subdivisions(mNumSettings);
+             auto theCircle = ci::geom::Ring().radius(getWidth()).width(1.0f).center(ci::vec2(getWidth(), getWidth())).subdivisions(mNumSettings);
 
-	     if(mRenderBatch) mRenderBatch->replaceVboMesh(ci::gl::VboMesh::create(theCircle));
-	    else mRenderBatch = ci::gl::Batch::create(theCircle, mSpriteShader.getShader());
-
+            if(mRenderBatch) mRenderBatch->replaceVboMesh(ci::gl::VboMesh::create(theCircle));
+            else mRenderBatch = ci::gl::Batch::create(theCircle, mSpriteShader.getShader());
         }
 
 I recommend taking a look at the Example client and server project in the examples folder. It'll let you mess with some of the properties to figure out what's goin on.

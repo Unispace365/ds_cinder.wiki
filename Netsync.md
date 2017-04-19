@@ -147,6 +147,8 @@ Now that you've added stuff to the packet on the server side and your sprite is 
 
 Note that the attribute character itself (SETTINGS_ATT in this case) is automatically read from the buffer. The readAttributeFrom() function is called based on the sprite id in the overall packet. Also notice that mNumSettings is both written and read from the packet before mAFakeSampleSecondPropertyString. mNeedsBatchUpdate is a base sprite property that tells the sprite is needs to rebuild the mRenderBatch. For your custom sprite, you'll want to call whatever functions or set any properties for the new settings to take effect. From here, you'll take action on the new mNumSettings and mAFakeSampleSecondPropertyString properties and render appropriately. 
 
+If you need to add children sprites to your custom sprite, do it on the server side. On the client, you'll be able to inspect the children, which I'd recommend be done on the updateServer loop. It's possible you could get attributes from the server before your children are added, so keep that in mind. You could potentially pass across the sprite id of your child sprite and look it up on the client that way. You may need to have children sprites for things like getting the texture output of a video or image, etc.
+
         void CustomSprite::onBuildRenderBatch() {
              auto theCircle = ci::geom::Ring().radius(getWidth()).width(1.0f).center(ci::vec2(getWidth(), getWidth())).subdivisions(mNumSettings);
 
@@ -156,3 +158,13 @@ Note that the attribute character itself (SETTINGS_ATT in this case) is automati
 
 I recommend taking a look at the Example client and server project in the examples folder. It'll let you mess with some of the properties to figure out what's goin on.
 
+
+## Gotchas and important things to remember
+
+* The IP addresses you pick for the client and server in engine.xml need to be in the multicast range. Note that these ARE NOT physical IP addresses of a machine, but rather a group that is joined where many machines can get the same packet. These addresses are generally of the format 239.xxx.xxx.xxx
+* You'll need a unique IP for each app running on the same network. If you have two installs of the same app on the same network with the same IP, they'll both try to connect to different server instances and it's not a happy situation.
+* Don't add any sprites on the client side, add them on the server side and inspect the children later in the update loop
+* When moving, scaling or rotating sprites, try to use the highest sprite in the hierarchy that makes sense. It'll cut down on net traffic
+* Test your app in clientserver -> client mode frequently to catch any issues
+* Sprite shaders might need to be built as custom sprites, or loaded from files, and uniforms aren't currently supported across network traffic (you can send them yourself with a custom sprite type though)
+* To pass data back to the server from a client use writeClientAttributesTo() and readClientAttributesFrom(), which work the same way as writeAttributesTo() and readAttributesFrom(), just in reverse. Though you will need to add a terminator character at the end of each attribute. See gst_video for an example.

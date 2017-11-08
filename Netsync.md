@@ -38,7 +38,7 @@ In engine.xml:
 * Make sure the IP and ports match exactly between clientserver and client
 * In some circumstances, you'll want to specify the guid for each instance
 
-```c++
+```xml
         <!-- if false, won't connect udp sender / listener for server or client -->
         <text name="server:connect" value="true" />
 

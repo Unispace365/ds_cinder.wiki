@@ -38,6 +38,7 @@ In engine.xml:
 * Make sure the IP and ports match exactly between clientserver and client
 * In some circumstances, you'll want to specify the guid for each instance
 
+```c++
         <!-- if false, won't connect udp sender / listener for server or client -->
         <text name="server:connect" value="true" />
 
@@ -51,7 +52,7 @@ In engine.xml:
         <text name="platform:architecture" value="clientserver" />
 	
         <text name="platform:guid" value="specific_client" />
-
+```
 
 You'll also want to check your src_rect and dst_rect on the client and server. Specifying the same src_rect for both the client and server will get you a mirrored mode. The world size in engine.xml is the total size the app is interested in. You can specify a unique src_rect for each client to render the relevant slice of the world on that app. 
 
@@ -69,18 +70,23 @@ There's a number of steps to take render your own sprite on a client:
 
 In the constructor of your main app class (not setupServer(), as this has to be called only once on both the server and client):
 
+```c++
         mEngine.installSprite([](ds::BlobRegistry& r){CustomSprite::installAsServer(r); },
             [](ds::BlobRegistry& r){CustomSprite::installAsClient(r); });
+```
 
 The CustomSprite type is registered in the Engine's blob reading system so it knows what custom read functions to use. On each frame, the blob type is sent from the server to the client, which looks up the custom read attribute function by the blob type character. In short, what you need to know is that you have to install your custom sprite type on app startup.
 
 In the header of CustomSprite:
 
+```c++
         static void					installAsServer(ds::BlobRegistry&);
         static void					installAsClient(ds::BlobRegistry&);
+```
 
 In the implementation of CustomSprite:
 
+```c++
         namespace {
             char				BLOB_TYPE = 0;
             const ds::ui::DirtyState&	DIRTYSETTING = ds::ui::INTERNAL_A_DIRTY;
@@ -100,6 +106,7 @@ In the implementation of CustomSprite:
         {
             mBlobType = BLOB_TYPE;
         }
+```
 
 A couple important points to note here: 
 
@@ -111,13 +118,16 @@ A couple important points to note here:
 
 On the server:
 
+```c++
         void CustomSprite::setCustomSettings(const int numSettings){
             mNumSettings = numSettings;
             markAsDirty(DIRTYSETTING);
         }
+```
 
 When your app logic requires changing something custom in your custom sprite, you'll call a function similar to the above. Note that you don't need to do anything special to handle any built-in properties of Sprites, such as color, position, transparency, opacity, scale, etc. Marking a property as dirty is your app's way of knowing that it needs to be sent across the network in the next update.
 
+```c++
         void CustomSprite::writeAttributesTo(ds::DataBuffer& buf) {
 	    ds::ui::Sprite::writeAttributesTo(buf);
 	
@@ -127,6 +137,7 @@ When your app logic requires changing something custom in your custom sprite, yo
                 buf.add(mAFakeSampleSecondPropertyString);
              }
         }
+```
 
 The base sprite attributes are written to the packet, then any custom properties are written to the packet. The order that you add actual properties to the buf is important. The client needs to read them back out in the same order. 
 
@@ -134,6 +145,7 @@ writeAttributesTo() is called when a new world packet is created (when a client 
 
 Now that you've added stuff to the packet on the server side and your sprite is installed and registered, data is being sent over to any clients. Here's where you'll handle stuff on the client:
 
+```c++
         void CustomSprite::readAttributeFrom(const char attributeId, ds::DataBuffer& buf) {
             if(attributeId == SETTING_ATT ) {
                 mNumSettings = buf.read<int>();
@@ -144,17 +156,20 @@ Now that you've added stuff to the packet on the server side and your sprite is 
                 ds::ui::Sprite::readAttributeFrom(attributeId, buf);
             }
         }
+```
 
 Note that the attribute character itself (SETTINGS_ATT in this case) is automatically read from the buffer. The readAttributeFrom() function is called based on the sprite id in the overall packet. Also notice that mNumSettings is both written and read from the packet before mAFakeSampleSecondPropertyString. mNeedsBatchUpdate is a base sprite property that tells the sprite is needs to rebuild the mRenderBatch. For your custom sprite, you'll want to call whatever functions or set any properties for the new settings to take effect. From here, you'll take action on the new mNumSettings and mAFakeSampleSecondPropertyString properties and render appropriately. 
 
 If you need to add children sprites to your custom sprite, do it on the server side. On the client, you'll be able to inspect the children, which I'd recommend be done on the updateServer loop. It's possible you could get attributes from the server before your children are added, so keep that in mind. You could potentially pass across the sprite id of your child sprite and look it up on the client that way. You may need to have children sprites for things like getting the texture output of a video or image, etc.
 
+```c++
         void CustomSprite::onBuildRenderBatch() {
              auto theCircle = ci::geom::Ring().radius(getWidth()).width(1.0f).center(ci::vec2(getWidth(), getWidth())).subdivisions(mNumSettings);
 
             if(mRenderBatch) mRenderBatch->replaceVboMesh(ci::gl::VboMesh::create(theCircle));
             else mRenderBatch = ci::gl::Batch::create(theCircle, mSpriteShader.getShader());
         }
+```
 
 I recommend taking a look at the Example client and server project in the examples folder. It'll let you mess with some of the properties to figure out what's goin on.
 
